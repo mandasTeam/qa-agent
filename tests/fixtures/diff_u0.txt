@@ -1,0 +1,38 @@
+diff --git a/README.md b/README.md
+index 587be6b..b77b4eb 100644
+--- a/README.md
++++ b/README.md
+@@ -1,0 +2 @@ x
++y
+diff --git a/app/desconto.py b/app/desconto.py
+index 8b630c8..495686d 100644
+--- a/app/desconto.py
++++ b/app/desconto.py
+@@ -5,0 +6,6 @@ def calcular(subtotal):
++
++
++def rotulo(valor):
++    if valor > 0:
++        return f"Desconto de R$ {valor:.2f}"
++    return ""
+diff --git a/src/desconto.js b/src/desconto.js
+index 9c6141e..afe01dc 100644
+--- a/src/desconto.js
++++ b/src/desconto.js
+@@ -7,0 +8,4 @@ export function calcularDesconto(subtotal) {
++
++export function rotulo(valor) {
++  return valor > 0 ? `Desconto de R$ ${valor.toFixed(2)}` : '';
++}
+diff --git a/test/desconto.test.js b/test/desconto.test.js
+new file mode 100644
+index 0000000..e158dcc
+--- /dev/null
++++ b/test/desconto.test.js
+@@ -0,0 +1,6 @@
++import { describe, it, expect } from 'vitest';
++import { calcularDesconto } from '../src/desconto.js';
++describe('calcularDesconto', () => {
++  it('dá 10% para 150', () => { expect(calcularDesconto(150)).toBe(15); });
++  it('zero para 50', () => { expect(calcularDesconto(50)).toBe(0); });
++});

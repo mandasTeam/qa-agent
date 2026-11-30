@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -v
+      - name: Os arquivos de Claude Code e Codex batem com a ficha
+        run: python tools/gerar_adaptadores.py --verificar
+      - name: O agente de Codex é TOML válido
+        run: python -c "import tomllib; d = tomllib.load(open('.codex/agents/qa.toml', 'rb')); assert {'name', 'description', 'developer_instructions'} <= set(d)"
+      - name: Os casos e os dublês são JSON válido
+        run: python -c "import glob, json; [json.load(open(p, encoding='utf-8')) for p in ['evals/casos.json', *glob.glob('evals/dubles/*.json')]]"
+      - run: pip install -r tools/requirements.txt
+      - name: Arte do README gera sem erro
+        run: python tools/build_banner.py
