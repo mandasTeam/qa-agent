@@ -10,6 +10,7 @@ ela funciona e gera os arquivos de cada plataforma.
 python -m unittest discover -s tests                 # scripts da skill, sem rede, com relatórios reais
 python tools/gerar_adaptadores.py                    # regenera .claude/agents/qa.md e .codex/agents/qa.toml
 python tools/gerar_adaptadores.py --verificar        # a CI roda este: falha se divergirem da ficha
+python tools/instalar.py <projeto> --plataforma ambas      # instala agente e skill num projeto de teste
 python tools/build_banner.py --readme                # regenera a folha do README e o alt (pip install -r tools/requirements.txt)
 python tools/gerar_casos.py                          # regenera evals/casos.json e evals/dubles/ a partir de um lugar só
 ```
