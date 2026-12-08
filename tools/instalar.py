@@ -39,6 +39,32 @@ def hash_de(caminho: Path) -> str:
     return hashlib.sha256(caminho.read_bytes()).hexdigest()
 
 
+def hash_bytes(dados: bytes) -> str:
+    return hashlib.sha256(dados).hexdigest()
+
+
+OPENAI_YAML = b"""# Gerado por tools/instalar.py: a skill so entra pelo agente que a usa, nao por escolha implicita.
+policy:
+  allow_implicit_invocation: false
+"""
+
+
+def conteudo(rel: str, origem: Path | None, plataforma: str) -> bytes:
+    """Bytes que vão para `rel`. As skills instaladas só são usadas pelo agente dono delas: no
+    Claude Code o SKILL.md ganha `disable-model-invocation: true`; no Codex a skill ganha
+    `agents/openai.yaml` com `allow_implicit_invocation: false`. Assim a sessão principal não
+    assume o papel de um agente carregando a skill dele no próprio contexto."""
+    if origem is None:
+        return OPENAI_YAML
+    dados = origem.read_bytes()
+    if plataforma == "claude" and rel.endswith("/SKILL.md") and rel.count("/") == 3:
+        texto = dados.decode("utf-8")
+        if texto.startswith("---\n") and "\ndisable-model-invocation:" not in texto.split("\n---", 1)[0]:
+            texto = "---\ndisable-model-invocation: true\n" + texto[4:]
+        dados = texto.encode("utf-8")
+    return dados
+
+
 def arquivos_da_skill(pasta: Path) -> list[Path]:
     return sorted(p for p in pasta.rglob("*") if p.is_file() and not (set(p.relative_to(pasta).parts) & IGNORAR))
 
@@ -57,7 +83,7 @@ def skills_do_agente(adaptador: Path, plataforma: str, nome: str) -> list[str]:
     return sorted(skills)
 
 
-def plano(plataforma: str, agentes: list[str] | None) -> dict[str, Path]:
+def plano(plataforma: str, agentes: list[str] | None) -> dict[str, Path | None]:
     """Mapa destino-relativo → origem de tudo que a plataforma instala."""
     p = PLATAFORMAS[plataforma]
     disponiveis = {a.stem: a for a in sorted((RAIZ / p["agentes"]).glob(f"*{p['ext']}"))}
@@ -67,7 +93,7 @@ def plano(plataforma: str, agentes: list[str] | None) -> dict[str, Path]:
     desconhecidos = [a for a in escolhidos if a not in disponiveis]
     if desconhecidos:
         sys.exit(f"agente desconhecido: {', '.join(desconhecidos)}; disponíveis: {', '.join(disponiveis)}")
-    mapa: dict[str, Path] = {}
+    mapa: dict[str, Path | None] = {}
     for nome in escolhidos:
         adaptador = disponiveis[nome]
         mapa[f"{p['agentes']}/{adaptador.name}"] = adaptador
@@ -75,6 +101,8 @@ def plano(plataforma: str, agentes: list[str] | None) -> dict[str, Path]:
             pasta = RAIZ / "skills" / skill
             for arq in arquivos_da_skill(pasta):
                 mapa[f"{p['skills']}/{skill}/{arq.relative_to(pasta).as_posix()}"] = arq
+            if plataforma == "codex":
+                mapa.setdefault(f"{p['skills']}/{skill}/agents/openai.yaml", None)
     return mapa
 
 
@@ -85,10 +113,11 @@ def instalar(destino: Path, plataforma: str, agentes: list[str] | None, forcar: 
     anterior = json.loads(manifesto.read_text(encoding="utf-8")) if manifesto.is_file() else {"arquivos": {}}
     nossos = anterior.get("arquivos", {})
 
+    finais = {rel: conteudo(rel, origem, plataforma) for rel, origem in mapa.items()}
     conflitos = []
-    for rel, origem in mapa.items():
+    for rel in mapa:
         alvo = destino / rel
-        if alvo.is_file() and hash_de(alvo) != hash_de(origem):
+        if alvo.is_file() and hash_de(alvo) != hash_bytes(finais[rel]):
             posto_por_nos = nossos.get(rel) == hash_de(alvo)
             if not posto_por_nos and not forcar:
                 conflitos.append(rel)
@@ -98,10 +127,12 @@ def instalar(destino: Path, plataforma: str, agentes: list[str] | None, forcar: 
             print(f"  {rel}")
         return 1
 
-    for rel, origem in mapa.items():
+    for rel, dados in finais.items():
         alvo = destino / rel
         alvo.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(origem, alvo)
+        alvo.write_bytes(dados)
+        if mapa[rel] is not None:
+            shutil.copymode(mapa[rel], alvo)
     removidos = []
     for rel, h in nossos.items():
         alvo = destino / rel

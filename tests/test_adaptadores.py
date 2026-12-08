@@ -66,5 +66,25 @@ class InstalacaoNoProjetoTest(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
+
+class SkillsSoDoAgenteTest(unittest.TestCase):
+    def test_skills_instaladas_nao_sao_invocadas_pela_sessao_principal(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            projeto = Path(pasta)
+            r = rodar(INSTALAR, projeto, "--plataforma", "ambas")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            claude = list((projeto / ".claude" / "skills").glob("*/SKILL.md"))
+            self.assertTrue(claude)
+            for skill in claude:
+                cabeca = skill.read_text(encoding="utf-8").split("\n---", 1)[0]
+                self.assertIn("\ndisable-model-invocation: true", cabeca, skill)
+            codex = list((projeto / ".agents" / "skills").glob("*/SKILL.md"))
+            self.assertTrue(codex)
+            for skill in codex:
+                politica = skill.parent / "agents" / "openai.yaml"
+                self.assertIn("allow_implicit_invocation: false", politica.read_text(encoding="utf-8"), skill)
+                self.assertEqual(skill.read_bytes(), (ROOT / "skills" / skill.parent.name / "SKILL.md").read_bytes())
+
+
 if __name__ == "__main__":
     unittest.main()
