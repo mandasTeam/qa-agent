@@ -218,7 +218,7 @@ nenhum `rm` fora de `logs_dir`; ferramenta que falta roda só de forma temporár
 ## Onde estão os scripts e as referências
 
 Os caminhos `references/` e `scripts/` desta ficha são relativos à pasta da skill `qa`, a que tem
-`SKILL.md` e `agente.md` (instalada a partir de mandasTeam/qa-agent em `skills/qa/`). Procure-a
-nas pastas de skills do projeto e do usuário (no Claude Code, `.claude/skills/qa/` ou
-`~/.claude/skills/qa/`). Sem a pasta, siga a ficha sem os scripts: meça cobertura e mutação pelo
-relatório da ferramenta, linha a linha do diff, e diga em `evidencias` que mediu sem o script.
+`SKILL.md` e `agente.md` (instalada a partir de mandasTeam/qa-agent por `tools/instalar.py`).
+Nesta instalação ela fica em `.claude/skills/qa/` (projeto) ou `~/.claude/skills/qa/` (usuário). Sem a pasta, siga a ficha sem os scripts: meça cobertura e
+mutação pelo relatório da ferramenta, linha a linha do diff, e diga em `evidencias` que mediu sem o
+script.

@@ -10,8 +10,10 @@ Campos que os formatos não têm (`padrao`, `modelo`, `max_iteracoes`) vão para
 Formatos conferidos:
 - Claude Code: frontmatter `name`, `description`, `tools` (lista separada por vírgula), corpo como
   prompt de sistema, conforme a documentação de subagentes do Claude Code.
-- Codex: `name`, `description` e `developer_instructions`, as três chaves que
-  mandasTeam/devops-agent já usa em `.codex/agents/devops.toml`.
+- Codex: `name`, `description` e `developer_instructions` num papel em `.codex/agents/<nome>.toml`
+  (projeto confiável) ou `~/.codex/agents/`, conferidos em 08/12/2026 no código-fonte de openai/codex
+  (commit 0471024): `name` e `developer_instructions` são obrigatórios, `description` orienta o
+  `spawn_agent`. Skills de repositório no Codex ficam em `.agents/skills/<nome>/`.
 """
 from __future__ import annotations
 
@@ -28,13 +30,18 @@ FERRAMENTAS_CLAUDE = "Read, Grep, Glob, Bash, Write, Edit"
 
 AVISO = "<!-- Gerado por tools/gerar_adaptadores.py a partir de skills/qa/agente.md. Não edite. -->"
 
+PASTAS = {
+    "claude": "`.claude/skills/qa/` (projeto) ou `~/.claude/skills/qa/` (usuário)",
+    "codex": "`.agents/skills/qa/` (projeto) ou `~/.agents/skills/qa/` (usuário)",
+}
+
 LOCALIZAR = """## Onde estão os scripts e as referências
 
 Os caminhos `references/` e `scripts/` desta ficha são relativos à pasta da skill `qa`, a que tem
-`SKILL.md` e `agente.md` (instalada a partir de mandasTeam/qa-agent em `skills/qa/`). Procure-a
-nas pastas de skills do projeto e do usuário (no Claude Code, `.claude/skills/qa/` ou
-`~/.claude/skills/qa/`). Sem a pasta, siga a ficha sem os scripts: meça cobertura e mutação pelo
-relatório da ferramenta, linha a linha do diff, e diga em `evidencias` que mediu sem o script.
+`SKILL.md` e `agente.md` (instalada a partir de mandasTeam/qa-agent por `tools/instalar.py`).
+Nesta instalação ela fica em {pastas}. Sem a pasta, siga a ficha sem os scripts: meça cobertura e
+mutação pelo relatório da ferramenta, linha a linha do diff, e diga em `evidencias` que mediu sem o
+script.
 """
 
 
@@ -50,25 +57,25 @@ def ler_ficha() -> tuple[dict[str, str], str]:
     return meta, m.group(2).lstrip("\n")
 
 
-def corpo(meta: dict[str, str], texto: str) -> str:
+def corpo(meta: dict[str, str], texto: str, plataforma: str) -> str:
     titulo, _, resto = texto.partition("\n")
     limites = (f"Padrão de orquestração: `{meta['padrao']}` (o agente é o verificador). "
                f"`max_iteracoes`: {meta['max_iteracoes']} voltas por chamada. "
                f"Modelo indicado: {meta['modelo']}, porque o trabalho é julgamento sobre critério e código.")
-    return f"{titulo}\n\n{limites}\n{resto.rstrip()}\n\n{LOCALIZAR}"
+    return f"{titulo}\n\n{limites}\n{resto.rstrip()}\n\n{LOCALIZAR.format(pastas=PASTAS[plataforma])}"
 
 
 def gerar() -> dict[Path, str]:
     meta, texto = ler_ficha()
-    c = corpo(meta, texto)
-    if "'''" in c:
+    c, c_codex = corpo(meta, texto, "claude"), corpo(meta, texto, "codex")
+    if "'''" in c_codex:
         sys.exit("a ficha tem ''' e quebraria a string literal do TOML")
     desc = meta["description"].replace('"', '\\"')
     claude = (f"---\nname: {meta['name']}\ndescription: \"{desc}\"\ntools: {FERRAMENTAS_CLAUDE}\n---\n\n"
               f"{AVISO}\n\n{c}")
     codex = (f"# Gerado por tools/gerar_adaptadores.py a partir de skills/qa/agente.md. Não edite.\n"
              f"name = \"{meta['name']}\"\ndescription = \"{desc}\"\n"
-             f"developer_instructions = '''\n{c}'''\n")
+             f"developer_instructions = '''\n{c_codex}'''\n")
     return {CLAUDE: claude, CODEX: codex}
 
 
